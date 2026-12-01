@@ -5,6 +5,17 @@ DIR_VEC = [(0, -1), (1, 0), (0, 1), (-1, 0)]
 
 STRAIGHT, TURN_RIGHT, TURN_LEFT = 0, 1, 2
 
+class LCG32:
+    def __init__(self, seed: int):
+        self.state = seed & 0xFFFFFFFF
+    
+    def next_u32(self) -> int:
+        self.state = (self.state * 1664525 + 1013904223) & 0xFFFFFFFF
+        return self.state
+    
+    def randint(self, n: int) -> int:
+        return (self.next_u32() >> 8) % n
+
 def turn(direction: int, action: int) -> int:
     if action == TURN_RIGHT:
         return (direction + 1) % 4
@@ -22,15 +33,19 @@ class SnakeEnv:
         self.direction = RIGHT
 
     # Snake step/move
-    def step(self, action: int):
+    def step(self, action: int) -> bool:
         self.direction = turn(self.direction, int(action))
         new_head = self._next_cell(self.snake[0], self.direction)
+        
+        if self._is_dead(new_head):
+            return True
         
         tail = self.snake.pop()
         self.body.discard(tail)
         
         self.snake.appendleft(new_head)
         self.body.add(new_head)
+        return False
 
     # This renders the snake environment      
     def render(self) -> str:
@@ -50,13 +65,25 @@ class SnakeEnv:
         dx, dy = DIR_VEC[direction]
         return cell[0] + dx, cell[1] + dy
     
+    def _is_dead(self, cell) ->  bool:
+        x, y = cell
+        if x < 0 or x >= self.w or y < 0 or y >= self.h:
+            return True
+        if cell not in self.body:
+            return False
+        return True
+        
+    
 env = SnakeEnv()
 cx, cy = env.w // 2, env.h // 2
-env.snake = deque([(cx, cy), (cx - 1, cy), (cx-2, cy)])
+env.snake = deque([(cx, cy), (cx - 1, cy), (cx-2, cy), (cx-3, cy), (cx-4, cy), (cx-5, cy)])
 env.body = set(env.snake)
 
 keys = {"w": STRAIGHT, "d": TURN_RIGHT, "a": TURN_LEFT}
 while True:
     print(env.render())
     k = input("w/a/d> ").strip().lower()
-    env.step(keys.get(k, STRAIGHT))
+    terminated = env.step(keys.get(k, STRAIGHT))
+    if terminated:
+        print("terminated")
+        break
